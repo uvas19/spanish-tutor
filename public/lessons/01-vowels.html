@@ -174,13 +174,62 @@ const Q=[
 let S={n:0,score:0,pick:null,read:false}, V=null, slowOn=false;
 const syn=window.speechSynthesis;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+// Recorded audio: put the files in AUDIO_DIR and set AUDIO_READY to true. Until then, or if a file fails, the browser voice speaks.
+const AUDIO_READY=false, AUDIO_DIR='audio/lesson-01/';
+const CLIP={
+ 'Ana Luna. Casa rosa. Coyoacán.':'story-1',
+ '¿Cómo?':'story-2',
+ '¡Ah! A, e, i, o, u. Así.':'story-3',
+ 'Casa rosa. Coyoacán.':'story-4',
+ '¡Sí! ¡Coyoacán!':'story-5',
+ '¿Ana Luna?':'story-6',
+ 'No. Ana es mi mamá. Yo soy Elisa. ¿Y tú?':'story-7',
+ 'Maya.':'story-8',
+ '¿Maya? ¿La nieta de Elena? ¡Pasa, pasa!':'story-9',
+ 'a':'vowel-a',
+ 'e':'vowel-e',
+ 'i':'vowel-i',
+ 'o':'vowel-o',
+ 'u':'vowel-u',
+ 'casa':'word-casa',
+ 'mamá':'word-mama',
+ 'nada':'word-nada',
+ 'mesa':'word-mesa',
+ 'nene':'word-nene',
+ 'café':'word-cafe',
+ 'sí':'word-si',
+ 'amiga':'word-amiga',
+ 'isla':'word-isla',
+ 'no':'word-no',
+ 'rosa':'word-rosa',
+ 'foto':'word-foto',
+ 'luna':'word-luna',
+ 'tú':'word-tu',
+ 'música':'word-musica',
+ 'piso':'word-piso',
+ 'palo':'word-palo',
+ 'tomate':'word-tomate',
+ 'idea':'word-idea',
+ 'uno':'word-uno',
+ 'Ana y Elena. Una luna, una casa, una amiga.':'photo'};
+// Higher is better: natural-sounding voices first, then Mexican ones; Spain's accent and synthetic-sounding voices last.
+function rank(v){const n=v.name||'',l=v.lang.replace('_','-');
+ return (/natural|neural|premium|siri/i.test(n)?40:/enhanced|mejorada|google/i.test(n)?25:0)
+  +(/^es-MX/i.test(l)?9:/^es-(US|419)/i.test(l)?6:/^es-ES/i.test(l)?-60:3)
+  -(/espeak|compact|^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i.test(n)?50:0)}
 function voices(){
- if(syn){const es=syn.getVoices().filter(v=>/^es/i.test(v.lang)), like=r=>es.find(v=>r.test(v.lang));
-  V=like(/^es[-_]MX/i)||like(/^es[-_](US|419)/i)||es.find(v=>!/^es[-_]ES/i.test(v.lang))||es[0]||null}
- $('voice').hidden=!!V;
+ if(syn)V=syn.getVoices().filter(v=>/^es/i.test(v.lang)).sort((a,b)=>rank(b)-rank(a))[0]||null;
+ $('voice').hidden=AUDIO_READY||!!V;
  if(!V)$('voice').textContent='This browser has no Spanish voice, so the speaker buttons may stay silent. You can still do everything: tap "Show the sound" in the practice, or open the lesson in Chrome, Edge or Safari.';
 }
-function say(t,rate=.85){if(!syn||!V)return;syn.cancel();const u=new SpeechSynthesisUtterance(t);u.voice=V;u.lang=V.lang;u.rate=rate;syn.speak(u)}
+let clip=null;
+function speak(t,rate){if(!syn||!V)return;const u=new SpeechSynthesisUtterance(t);u.voice=V;u.lang=V.lang;u.rate=rate;syn.speak(u)}
+function say(t,rate=.85,id=CLIP[t]){
+ syn?.cancel();if(clip){clip.pause();clip=null}
+ if(!AUDIO_READY||!id)return speak(t,rate);
+ const a=clip=new Audio(AUDIO_DIR+id+'.mp3');let done=false;
+ const fall=()=>{if(!done&&clip===a){done=true;speak(t,rate)}};
+ a.onerror=fall;a.play().catch(fall)}
 $('story').innerHTML=story.map((l,i)=>`<div class="say"><button data-s="${i}" aria-label="Hear line ${i+1}">${icon}</button><button class="line" data-l="${i}" aria-expanded="false"><b>${l[0]}</b><span lang="es">${l[1]}</span><i hidden>${l[2]}</i></button></div>`).join('');
 $('story').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.s)return say(story[b.dataset.s][3]||story[b.dataset.s][1]);
@@ -201,13 +250,13 @@ function quiz(focus){
  <div class="opts">${q.o.map(o=>`<button data-o="${o}" ${d?'disabled':''} class="${d&&o===q.a?'ok':d&&o===S.pick?'no':''}">${o}</button>`).join('')}</div>
  <div id="fb" role="status">${d?`<p><strong>${ok?'Yes.':'Not quite. It is '+q.a+'.'}</strong> ${q.m}</p>`:''}</div>
  ${d?`<div class="chips"><button id="hear">Hear the answer</button><button id="next" class="main">${S.n<Q.length-1?'Next':'See how you did'}</button></div>`:''}`;
- if(q.l){$('play').onclick=()=>{if(V)say(q.a,.75);else $('hint').textContent='It sounds like: '+q.s};$('snd').onclick=()=>$('hint').textContent='It sounds like: '+q.s}
+ if(q.l){$('play').onclick=()=>{if(V||AUDIO_READY)say(q.a,.75);else $('hint').textContent='It sounds like: '+q.s};$('snd').onclick=()=>$('hint').textContent='It sounds like: '+q.s}
  box.querySelector('.opts').onclick=e=>{const b=e.target.closest('button');if(!b||S.pick!==null)return;S.pick=b.dataset.o;if(S.pick===q.a)S.score++;save();quiz();$('next').focus({preventScroll:true})};
  if(d){$('hear').onclick=()=>say(q.w||q.a,.75);$('next').onclick=()=>{S.n++;S.pick=null;save();quiz(true)}}
  if(focus)$('qh').focus({preventScroll:true});
 }
 const PH='Ana y Elena. Una luna, una casa, una amiga.';
-$('slow').onclick=()=>say(PH,.55);$('full').onclick=()=>say(PH,.9);
+$('slow').onclick=()=>say(PH,.55,'photo-slow');$('full').onclick=()=>say(PH,.9);
 $('mean').onclick=()=>{const h=$('pm').hidden=!$('pm').hidden;$('mean').textContent=h?'Show the meaning':'Hide the meaning';$('mean').setAttribute('aria-expanded',!h)};
 function read(){$('done').textContent=S.read?'¡Muy bien! You just read your first Spanish out loud. Now play it and compare.':''}
 $('did').onclick=()=>{S.read=true;save();read()};
