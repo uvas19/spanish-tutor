@@ -175,7 +175,7 @@ let S={n:0,score:0,pick:null,read:false}, V=null, slowOn=false;
 const syn=window.speechSynthesis;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 // Recorded audio: put the files in AUDIO_DIR and set AUDIO_READY to true. Until then, or if a file fails, the browser voice speaks.
-const AUDIO_READY=false, AUDIO_DIR='audio/lesson-01/';
+const AUDIO_READY=true, AUDIO_DIR='audio/lesson-01/';
 const CLIP={
  'Ana Luna. Casa rosa. Coyoacán.':'story-1',
  '¿Cómo?':'story-2',
